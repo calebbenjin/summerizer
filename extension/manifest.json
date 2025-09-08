@@ -10,6 +10,10 @@
   "permissions": ["activeTab", "tabs", "scripting", "cookies"],
   "content_scripts": [
     {
+      "resources": [
+      "icons/*",
+      "assets/*"
+      ],
       "matches": ["<all_urls>"],
       "js": ["content.js"],
       "run_at": "document_end"

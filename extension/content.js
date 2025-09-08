@@ -5,6 +5,10 @@ chrome.runtime.sendMessage({ type: "youtubeOrNot" }, function (response) {
 // (mainDiv not defined + querySelector on null).
 
 setTimeout(() => {
+  const linkEl = document.createElement('link');
+  linkEl.rel = 'stylesheet';
+  linkEl.href = 'https://fonts.googleapis.com/icon?family=Material+Icons';
+  document.head.appendChild(linkEl);
   // 1) Ensure the contentWrapper exists (where the transcript is placed)
   const contentWrapper = document.querySelector(
     'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"]'
@@ -28,21 +32,48 @@ setTimeout(() => {
 
   // create other elements we will use
   const MainParagraph = document.createElement("div");
-  MainParagraph.style.paddingTop = "20px";
+  MainParagraph.style.paddingTop = "4px";
 
-  const toggleTabs = document.createElement("div");
+  // const toggleTabs = document.createElement("div");
 
-  // set the basic layout for mainDiv and toggleTabs
-  mainDiv.style.display = "flex";
-  mainDiv.style.flexDirection = "column";
+  // Create header container
+  const headerContainer = document.createElement("div");
+  headerContainer.style.cssText = `
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+    margin-bottom: 20px;
+  `;
 
-  toggleTabs.style.display = "flex";
-  toggleTabs.style.flexDirection = "row";
-  toggleTabs.style.width = "100%";
-  toggleTabs.style.marginBottom = "10px";
+  // Left side - tabs container
+  const tabsContainer = document.createElement("div");
+  tabsContainer.style.cssText = `
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    background-color: #2e2e2e;
+    padding: 8px;
+    width: fit-content;
+    border-radius: 10px;
+  `;
 
-  // assemble the mainDiv structure
-  mainDiv.appendChild(toggleTabs);
+  // Right side - actions container
+  const actionsContainer = document.createElement("div");
+  actionsContainer.style.cssText = `
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    backgound-color: #2e2e2e;
+  `;
+
+  // Modify the existing structure
+  mainDiv.appendChild(headerContainer);
+  headerContainer.appendChild(tabsContainer);
+  headerContainer.appendChild(actionsContainer);
+
   mainDiv.appendChild(MainParagraph);
 
   // hide the original YouTube transcript while we replace it
@@ -53,7 +84,7 @@ setTimeout(() => {
 
   // styling for mainDiv (you had this already — kept intact)
   mainDiv.style.cssText = `
-    padding: 20px;
+    padding: 16px;
     border: 1px solid #ffffff10;
     background-color: #1d1d1d;
     font-family: Arial, sans-serif;
@@ -94,44 +125,102 @@ setTimeout(() => {
   }
 
   // --------------- Build Tabs & Controls (keeps your initial design) ---------------
+
+  const COLORS = {
+    tabInactive: '#3a3a3a',
+    tabActive: '#4a4a4a',
+    tabHover: '#505050',
+    iconInactive: '#999999',
+    iconActive: '#ffffff',
+    actionBgColor: '#3a3a3a',
+    actionHoverBgColor: '#4a4a4a'
+  };
+
+
   // Helper to create a styled tab button
-  function createTab(label, id) {
+  function createTab(label, id, isActive = false) {
     const btn = document.createElement("button");
     btn.innerHTML = label;
     btn.id = id;
     btn.style.cssText = `
-      padding: 6px 12px;
-      border: 1px solid #00000010;
-      background-color: #ffffff;
+      padding: 4px;
+      border: none;
+      background-color: ${isActive ? COLORS.tabActive : COLORS.tabInactive};
       font-family: Arial, sans-serif;
-      font-size: 15px;
-      color: #000000;
-      border-radius: 20px;
+      color: ${isActive ? COLORS.iconActive : COLORS.iconInactive};
+      border-radius: 10px;
       cursor: pointer;
-      margin-left: 8px;
+      margin-left: 2px;
       opacity: 0.95;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 35px;
+      height: 35px;
     `;
+    
+    // Style the Material Icons
+    const iconEl = btn.querySelector('.material-icons');
+    if (iconEl) {
+      iconEl.style.cssText = `
+        font-size: 20px;
+        line-height: 1;
+        color: ${isActive ? COLORS.iconActive : COLORS.iconInactive};
+        transition: color 0.2s ease;
+      `;
+    }
+    
+    // Add hover effects
+    btn.addEventListener('mouseenter', () => {
+      if (!isActive) {
+        btn.style.backgroundColor = COLORS.tabHover;
+        if (iconEl) {
+          iconEl.style.color = COLORS.iconActive;
+        }
+      }
+    });
+
+    btn.addEventListener('mouseleave', () => {
+      if (!isActive) {
+        btn.style.backgroundColor = COLORS.tabInactive;
+        if (iconEl) {
+          iconEl.style.color = COLORS.iconInactive;
+        }
+      }
+    });
+    
     return btn;
-  }
+}
 
   // create tabs (Summary, Key Insights, Timestamped, Top Comments, Transcript, Chats)
-  const tabsSpec = [
-    { label: "Summary", id: "summaryTab" },
-    { label: "Key Insights", id: "insightsTab" },
-    { label: "Timestamped", id: "timestampTab" },
-    { label: "Top Comments", id: "commentsTab" },
-    { label: "Transcript", id: "transcriptTab" },
-    { label: "Chats", id: "chatsTab" },
-  ];
+ const tabsSpec = [
+    { label: '<span class="material-icons">description</span>', id: "summaryTab" },
+    { label: '<span class="material-icons">lightbulb</span>', id: "insightsTab" },
+    { label: '<span class="material-icons">schedule</span>', id: "timestampTab" },
+    { label: '<span class="material-icons">comment</span>', id: "commentsTab" },
+    // { label: '<span class="material-icons">article</span>', id: "transcriptTab" },
+    // { label: '<span class="material-icons">chat</span>', id: "chatsTab" }
+];
 
+
+
+  // Update your tabsSpec forEach to append to tabsContainer instead of toggleTabs
   tabsSpec.forEach((t, idx) => {
-    const btn = createTab(t.label, t.id);
-    // make the first tab visually primary (no left margin)
-    if (idx === 0) btn.style.marginLeft = "0px";
-    toggleTabs.appendChild(btn);
+     const btn = createTab(t.label, t.id, idx === 0);
+    if (idx === 0) {
+        btn.style.marginLeft = "0px";
+        activeTab = btn; // Store reference to active tab
+    }
+    tabsContainer.appendChild(btn); // Changed from toggleTabs to tabsContainer
 
     // each tab shows a loading placeholder then you can implement its handler
     btn.addEventListener("click", () => {
+       // Update active state visuals
+        if (activeTab) {
+            activeTab.style.backgroundColor = COLORS.tabInactive;
+        }
+        btn.style.backgroundColor = COLORS.tabActive;
+        activeTab = btn;
       MainParagraph.innerHTML = `<p style="color:white">Loading ${t.label}...</p>`;
       // Example: if Transcript tab clicked, show raw transcript
       if (t.id === "transcriptTab") {
@@ -145,58 +234,57 @@ setTimeout(() => {
     });
   });
 
+
+  // Create a reusable style for action buttons
+  const actionButtonStyle = `
+    border: none;
+    background-color: #1d1d1d;
+    font-family: Arial, sans-serif;
+    color: ${COLORS.iconInactive};
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+  `;
+
   // ----------------- Copy button -----------------
   const copyBtn = document.createElement("button");
-  copyBtn.innerText = "Copy";
-  copyBtn.style.cssText = `
-    padding: 6px 12px;
-    margin-left: 8px;
-    border: 1px solid #00000010;
-    background-color: #ffffff;
-    font-family: Arial, sans-serif;
-    font-size: 15px;
-    color: #000000;
-    border-radius: 20px;
-    cursor: pointer;
-  `;
-  toggleTabs.appendChild(copyBtn);
+  copyBtn.innerHTML = '<span class="material-icons">content_copy</span>';
+  copyBtn.style.cssText = actionButtonStyle;
+  actionsContainer.appendChild(copyBtn);
 
   // copy currently shown content (MainParagraph) to clipboard
   copyBtn.addEventListener("click", async () => {
-    try {
-      const textToCopy = MainParagraph.innerText || MainParagraph.textContent || "";
-      if (!textToCopy) {
-        alert("Nothing to copy.");
-        return;
-      }
-      await navigator.clipboard.writeText(textToCopy);
-      // small user feedback
-      copyBtn.innerText = "Copied ✓";
-      setTimeout(() => (copyBtn.innerText = "Copy"), 1200);
-    } catch (err) {
-      console.error("Copy failed:", err);
-      alert("Copy failed — check clipboard permissions.");
+  try {
+    const textToCopy = MainParagraph.innerText || MainParagraph.textContent || "";
+    if (!textToCopy) {
+      alert("Nothing to copy.");
+      return;
     }
-  });
+    await navigator.clipboard.writeText(textToCopy);
+    // Update to show check icon
+    copyBtn.innerHTML = '<span class="material-icons">check</span>';
+    setTimeout(() => {
+      copyBtn.innerHTML = '<span class="material-icons">content_copy</span>';
+      styleIcons(copyBtn);
+    }, 1200);
+  } catch (err) {
+    console.error("Copy failed:", err);
+    alert("Copy failed — check clipboard permissions.");
+  }
+});
 
   // ----------------- Download dropdown (Text, PDF, DOCX, Markdown) -----------------
   const downloadWrapper = document.createElement("div");
   downloadWrapper.style.position = "relative";
-  toggleTabs.appendChild(downloadWrapper);
+  actionsContainer.appendChild(downloadWrapper);
+  // toggleTabs.appendChild(downloadWrapper);
 
   const downloadBtn = document.createElement("button");
-  downloadBtn.innerText = "Download ▼";
-  downloadBtn.style.cssText = `
-    padding: 6px 12px;
-    margin-left: 8px;
-    border: 1px solid #00000010;
-    background-color: #ffffff;
-    font-family: Arial, sans-serif;
-    font-size: 15px;
-    color: #000000;
-    border-radius: 20px;
-    cursor: pointer;
-  `;
+  downloadBtn.innerHTML = '<span class="material-icons">download</span>';
+  downloadBtn.style.cssText = actionButtonStyle;
   downloadWrapper.appendChild(downloadBtn);
 
   const downloadMenu = document.createElement("div");
@@ -266,18 +354,11 @@ setTimeout(() => {
   // --------------- Settings (language select) ----------------
   const settingsWrapper = document.createElement("div");
   settingsWrapper.style.position = "relative";
-  toggleTabs.appendChild(settingsWrapper);
+  actionsContainer.appendChild(settingsWrapper);
 
   const settingsBtn = document.createElement("button");
-  settingsBtn.innerText = "⚙️";
-  settingsBtn.style.cssText = `
-    margin-left: 8px;
-    padding: 6px 10px;
-    background: #fff;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-  `;
+  settingsBtn.innerHTML = '<span class="material-icons">settings</span>';
+  settingsBtn.style.cssText = actionButtonStyle;
   settingsWrapper.appendChild(settingsBtn);
 
   const settingsMenu = document.createElement("div");
@@ -311,10 +392,11 @@ setTimeout(() => {
     settingsMenu.style.display = settingsMenu.style.display === "flex" ? "none" : "flex";
   });
 
+
   // ---------------- Profile dropdown ----------------
   const profileWrapper = document.createElement("div");
   profileWrapper.style.position = "relative";
-  toggleTabs.appendChild(profileWrapper);
+  actionsContainer.appendChild(profileWrapper);
 
   const profileBtn = document.createElement("img");
   profileBtn.src = "https://www.gravatar.com/avatar/?d=mp";
@@ -381,6 +463,43 @@ setTimeout(() => {
 
   // Add an initial placeholder message
   MainParagraph.innerHTML = `<div style="color:#ddd">Ready. Select a tab to start (e.g., Transcript or Summary).</div>`;
+
+
+  // Update the icon styling function
+  const styleIcons = (button) => {
+    const iconEl = button.querySelector('.material-icons');
+    if (iconEl) {
+      iconEl.style.cssText = `
+        font-size: 20px;
+        line-height: 1;
+        color: ${COLORS.iconInactive};
+        transition: color 0.2s ease;
+      `;
+    }
+  };
+
+  // Add hover effects to action buttons
+  const addActionButtonHoverEffects = (button) => {
+    button.addEventListener('mouseenter', () => {
+      const iconEl = button.querySelector('.material-icons');
+      if (iconEl) {
+        iconEl.style.color = COLORS.iconActive;
+      }
+    });
+
+    button.addEventListener('mouseleave', () => {
+      const iconEl = button.querySelector('.material-icons');
+      if (iconEl) {
+        iconEl.style.color = COLORS.iconInactive;
+      }
+    });
+  };
+
+  // Apply styling and hover effects to all action buttons
+  [copyBtn, downloadBtn, settingsBtn].forEach(button => {
+    styleIcons(button);
+    addActionButtonHoverEffects(button);
+  });
 
   // end of setTimeout
 }, 3000);
