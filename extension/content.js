@@ -34,7 +34,74 @@ setTimeout(() => {
   const MainParagraph = document.createElement("div");
   MainParagraph.style.paddingTop = "4px";
 
-  // const toggleTabs = document.createElement("div");
+  // Tooltop styles (for buttons with title attributes)
+  const tooltipStyles = document.createElement('style');
+  tooltipStyles.textContent = `
+      [data-tooltip] {
+        position: relative;
+        z-index: 1;
+      }
+
+      /* Default tooltip placement (bottom); JS may flip by setting data-tooltip-pos */
+      [data-tooltip]::before {
+        content: attr(data-tooltip);
+        position: absolute;
+        left: 50%;
+        top: calc(100% + 10px);
+        transform: translateX(-50%);
+        padding: 8px 12px;
+        background-color: #111827;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 8px;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        border: 1px solid #ffffff;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 2147483647;
+      }
+
+      [data-tooltip]::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: calc(100% + 4px);
+        transform: translateX(-50%);
+        border-width: 0 6px 6px 6px;
+        border-style: solid;
+        border-color: transparent transparent #ffffff transparent;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.15s ease, visibility 0.15s ease;
+        z-index: 2147483647;
+      }
+
+      /* Top variant when space below is insufficient */
+      [data-tooltip][data-tooltip-pos="top"]::before {
+        bottom: calc(100% + 10px);
+        top: auto;
+        transform: translateX(-50%);
+      }
+      [data-tooltip][data-tooltip-pos="top"]::after {
+        bottom: calc(100% + 4px);
+        top: auto;
+        border-width: 6px 6px 0 6px;
+        border-color: #ffffff transparent transparent transparent;
+      }
+
+      [data-tooltip]:hover::before,
+      [data-tooltip]:focus-visible::before,
+      [data-tooltip]:hover::after,
+      [data-tooltip]:focus-visible::after {
+        opacity: 1;
+        visibility: visible;
+      }
+  `;
+  document.head.appendChild(tooltipStyles);
 
   // Create header container
   const headerContainer = document.createElement("div");
@@ -80,7 +147,17 @@ setTimeout(() => {
   contentWrapper.style.display = "none";
 
   // insert our custom UI after the original wrapper
+  // Try to place our UI at the very top of the right sidebar; fallback to after transcript
+  const sidebarContainer =
+    document.querySelector('#secondary-inner') ||
+    document.querySelector('ytd-watch-flexy #secondary-inner') ||
+    document.querySelector('#secondary');
+
+  if (sidebarContainer) {
+    sidebarContainer.insertAdjacentElement('afterbegin', mainDiv);
+  } else {
   contentWrapper.insertAdjacentElement("afterend", mainDiv);
+  }
 
   // styling for mainDiv (you had this already — kept intact)
   mainDiv.style.cssText = `
@@ -91,8 +168,15 @@ setTimeout(() => {
     font-size: 17px;
     color: #ffffff;
     border-radius: 20px;
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
+    overflow-x: hidden;
     max-height: 500px;
+    min-height: 400px;
+    position: sticky;
+    top: 0;
+    z-index: 2147483647;
   `;
   mainDiv.classList.add("mainDiv");
 
@@ -142,6 +226,12 @@ setTimeout(() => {
     const btn = document.createElement("button");
     btn.innerHTML = label;
     btn.id = id;
+    const tooltipText = tabsSpec.find(t => t.id === id)?.tooltip || '';
+    // Remove native tooltip and use custom one
+    btn.removeAttribute('title');
+    btn.setAttribute('data-tooltip', tooltipText);
+    // Keep accessible name without triggering native tooltip
+    if (tooltipText) btn.setAttribute('aria-label', tooltipText);
     btn.style.cssText = `
       padding: 4px;
       border: none;
@@ -193,14 +283,12 @@ setTimeout(() => {
 }
 
   // create tabs (Summary, Key Insights, Timestamped, Top Comments, Transcript, Chats)
- const tabsSpec = [
-    { label: '<span class="material-icons">description</span>', id: "summaryTab" },
-    { label: '<span class="material-icons">lightbulb</span>', id: "insightsTab" },
-    { label: '<span class="material-icons">schedule</span>', id: "timestampTab" },
-    { label: '<span class="material-icons">comment</span>', id: "commentsTab" },
-    // { label: '<span class="material-icons">article</span>', id: "transcriptTab" },
-    // { label: '<span class="material-icons">chat</span>', id: "chatsTab" }
-];
+  const tabsSpec = [
+    { label: '<span class="material-icons">lightbulb</span>', id: "insightsTab", tooltip: "Key Insights " },
+    { label: '<span class="material-icons">schedule</span>', id: "timestampTab", tooltip: "Key Timestamps" },
+    { label: '<span class="material-icons">comment</span>', id: "commentsTab", tooltip: "Top Comments" },
+    { label: '<span class="material-icons">description</span>', id: "transcriptTab", tooltip: "Transcript Summary" },
+  ];
 
 
 
@@ -290,65 +378,179 @@ setTimeout(() => {
   const downloadMenu = document.createElement("div");
   downloadMenu.style.cssText = `
     position: absolute;
-    top: 36px;
+    top: 34px;
     left: 0;
-    background: #fff;
-    color: #000;
-    border-radius: 6px;
-    padding: 6px;
+    background: #1f1f1f;
+    color: #e5e7eb;
+    border-radius: 12px;
+    padding: 10px 8px;
     display: none;
     flex-direction: column;
     min-width: 120px;
-    box-shadow: 0 6px 16px rgba(0,0,0,0.2);
-    z-index: 9999;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    border: 1px solid #2f2f2f;
+    max-height: 300px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   `;
 
-  ["Text", "PDF", "DOCX", "Markdown"].forEach((format) => {
-    const opt = document.createElement("div");
-    opt.innerText = format;
-    opt.style.cssText = "padding:6px; cursor:pointer; border-radius:4px;";
-    opt.addEventListener("click", () => {
+  const sectionTitleStyle = `
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #9ca3af;
+    padding: 8px 12px;
+    margin-top: 4px;
+    margin-bottom: 4px;
+  `;
+
+  const itemStyleBase = `
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+  `;
+
+  const createMenuItem = (label, materialIconName, onClick) => {
+    const item = document.createElement('div');
+    item.style.cssText = itemStyleBase;
+    const icon = document.createElement('span');
+    icon.className = 'material-icons';
+    icon.textContent = materialIconName;
+    icon.style.cssText = 'font-size:16px; color:#e5e7eb;';
+    const text = document.createElement('span');
+    text.textContent = label;
+    text.style.cssText = 'font-size:14px; color:#e5e7eb;';
+    item.appendChild(icon);
+    item.appendChild(text);
+    item.addEventListener('mouseenter', () => { item.style.background = '#2a2a2a'; });
+    item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
+    item.addEventListener('click', onClick);
+    return item;
+  };
+
+  const addSectionTitle = (title) => {
+    const t = document.createElement('div');
+    t.textContent = title;
+    t.style.cssText = sectionTitleStyle;
+    downloadMenu.appendChild(t);
+  };
+
+  const closeMenu = () => { downloadMenu.style.display = 'none'; };
+
+  // COPY section
+  addSectionTitle('COPY');
+  const copyLink = createMenuItem('Link', 'link', async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+    } catch (e) {
+      console.error('Copy link failed', e);
+      alert('Copy link failed.');
+    }
+    closeMenu();
+  });
+  const copyText = createMenuItem('Text', 'text_snippet', async () => {
       const content = MainParagraph.innerText || transcript.join("\n\n") || "";
       if (!content) {
-        alert("No content to download.");
-        downloadMenu.style.display = "none";
+      alert('No text to copy.');
+      closeMenu();
         return;
       }
+    try {
+      await navigator.clipboard.writeText(content);
+    } catch (e) {
+      console.error('Copy text failed', e);
+      alert('Copy text failed.');
+    }
+    closeMenu();
+  });
+  downloadMenu.appendChild(copyLink);
+  downloadMenu.appendChild(copyText);
 
-      // Minimal implementations:
-      if (format === "Text") {
-        const blob = new Blob([content], { type: "text/plain" });
+  // EXPORT section
+  addSectionTitle('EXPORT');
+  const exportTxt = createMenuItem('Txt', 'note', () => {
+    const content = MainParagraph.innerText || transcript.join("\n\n") || "";
+    if (!content) { alert('No content to export.'); closeMenu(); return; }
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "summary.txt";
-        a.click();
+    const a = document.createElement('a');
+    a.href = url; a.download = 'summary.txt'; a.click();
         URL.revokeObjectURL(url);
-      } else if (format === "Markdown") {
-        const md = content; // TODO: convert HTML to markdown if needed
-        const blob = new Blob([md], { type: "text/markdown" });
+    closeMenu();
+  });
+  const exportDoc = createMenuItem('Doc', 'description', () => {
+    const content = MainParagraph.innerText || transcript.join("\n\n") || "";
+    if (!content) { alert('No content to export.'); closeMenu(); return; }
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre style="font-family:Arial, sans-serif; white-space:pre-wrap;">${content.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre></body></html>`;
+    const blob = new Blob([html], { type: 'application/msword' });
         const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "summary.md";
-        a.click();
+    const a = document.createElement('a');
+    a.href = url; a.download = 'summary.doc'; a.click();
         URL.revokeObjectURL(url);
-      } else if (format === "PDF") {
-        alert("PDF download: not implemented in this snippet (requires a library like jsPDF).");
-        // Integrate jsPDF or server-side conversion in a production build.
-      } else if (format === "DOCX") {
-        alert("DOCX download: not implemented here (requires a library).");
-      }
+    closeMenu();
+  });
+  const exportPdf = createMenuItem('PDF', 'picture_as_pdf', () => {
+    const content = MainParagraph.innerText || transcript.join("\n\n") || "";
+    if (!content) { alert('No content to export.'); closeMenu(); return; }
+    // Print-to-PDF approach so user can save as PDF without extra libs
+    const win = window.open('', '_blank');
+    if (!win) { alert('Popup blocked. Allow popups to export PDF.'); closeMenu(); return; }
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Export PDF</title></head><body><pre style="white-space:pre-wrap; font-family:Arial, sans-serif; font-size:14px;">${content.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre></body></html>`);
+    win.document.close();
+    win.focus();
+    win.print();
+    closeMenu();
+  });
+  const exportMd = createMenuItem('Markdown', 'code', () => {
+    const content = MainParagraph.innerText || transcript.join("\n\n") || "";
+    if (!content) { alert('No content to export.'); closeMenu(); return; }
+    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'summary.md'; a.click();
+    URL.revokeObjectURL(url);
+    closeMenu();
+  });
+  downloadMenu.appendChild(exportTxt);
+  downloadMenu.appendChild(exportDoc);
+  downloadMenu.appendChild(exportPdf);
+  downloadMenu.appendChild(exportMd);
 
-      downloadMenu.style.display = "none";
-    });
-    downloadMenu.appendChild(opt);
+  // Append the dropdown to mainDiv so we can align to its right edge
+  mainDiv.appendChild(downloadMenu);
+
+  downloadBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    // Position relative to mainDiv's right edge, matching the provided spec
+    const mainRect = mainDiv.getBoundingClientRect();
+    const btnRect = downloadBtn.getBoundingClientRect();
+    const menuWidth = Math.min(300, Math.max(120, downloadMenu.offsetWidth || 200));
+    downloadMenu.style.left = "auto";
+    downloadMenu.style.right = "0px"; // align to mainDiv right edge
+    const horizontalPadding = 16;
+    const maxWidth = Math.max(180, mainRect.width - horizontalPadding * 2);
+    downloadMenu.style.maxWidth = `${maxWidth}px`;
+    // Compute vertical flip relative to mainDiv
+    const spaceBelow = mainRect.bottom - btnRect.bottom;
+    const spaceAbove = btnRect.top - mainRect.top;
+    const verticalOffset = 30; // match CSS top default
+    if (spaceBelow < 260 && spaceAbove > spaceBelow) {
+      downloadMenu.style.top = "auto";
+      downloadMenu.style.bottom = `${mainRect.bottom - btnRect.top + 6}px`;
+    } else {
+      downloadMenu.style.bottom = "auto";
+      downloadMenu.style.top = `${btnRect.bottom - mainRect.top + verticalOffset - 30}px`;
+    }
+    downloadMenu.style.display = downloadMenu.style.display === "flex" ? "none" : "flex";
   });
 
-  downloadWrapper.appendChild(downloadMenu);
-
-  downloadBtn.addEventListener("click", () => {
-    downloadMenu.style.display = downloadMenu.style.display === "flex" ? "none" : "flex";
+  document.addEventListener('click', (e) => {
+    if (!downloadWrapper.contains(e.target) && !downloadMenu.contains(e.target)) {
+      downloadMenu.style.display = 'none';
+    }
   });
 
   // --------------- Settings (language select) ----------------
@@ -361,35 +563,103 @@ setTimeout(() => {
   settingsBtn.style.cssText = actionButtonStyle;
   settingsWrapper.appendChild(settingsBtn);
 
+  // Styled Settings dropdown (similar to downloadMenu)
   const settingsMenu = document.createElement("div");
   settingsMenu.style.cssText = `
     position: absolute;
-    top: 36px;
+    top: 34px;
     left: 0;
-    background: #fff;
-    color: #000;
-    border-radius: 6px;
-    padding: 8px;
+    background: #1f1f1f;
+    color: #e5e7eb;
+    border-radius: 12px;
+    padding: 10px 8px;
     display: none;
-    z-index: 9999;
+    flex-direction: column;
+    min-width: 200px;
+    max-height: 300px;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    border: 1px solid #2f2f2f;
   `;
-  const langLabel = document.createElement("div");
-  langLabel.innerText = "Language";
-  langLabel.style.marginBottom = "6px";
-  settingsMenu.appendChild(langLabel);
 
-  const langSelect = document.createElement("select");
-  ["en", "es", "fr", "de"].forEach((code) => {
-    const opt = document.createElement("option");
-    opt.value = code;
-    opt.innerText = code.toUpperCase();
-    langSelect.appendChild(opt);
+  const settingsTitle = document.createElement('div');
+  settingsTitle.textContent = 'LANGUAGE';
+  settingsTitle.style.cssText = `
+    font-size: 12px; letter-spacing: 1px; color: #9ca3af; padding: 8px 12px; margin-top: 4px; margin-bottom: 4px;
+  `;
+  settingsMenu.appendChild(settingsTitle);
+
+  const languages = [
+    { code: 'en', label: 'English' },
+    { code: 'es', label: 'Spanish' },
+    { code: 'fr', label: 'French' },
+    { code: 'de', label: 'German' }
+  ];
+
+  const makeLangItem = (lang) => {
+    const item = document.createElement('div');
+    item.style.cssText = `display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-radius:8px; cursor:pointer;`;
+    const name = document.createElement('span');
+    name.textContent = lang.label;
+    name.style.cssText = 'font-size:14px; color:#e5e7eb;';
+    const check = document.createElement('span');
+    check.className = 'material-icons';
+    check.textContent = 'check';
+    check.style.cssText = 'font-size:18px; color:#10b981; visibility:hidden;';
+    item.appendChild(name);
+    item.appendChild(check);
+    item.addEventListener('mouseenter', () => { item.style.background = '#2a2a2a'; });
+    item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
+    item.addEventListener('click', () => {
+      localStorage.setItem('preferredLanguage', lang.code);
+      Array.from(settingsMenu.querySelectorAll('.material-icons')).forEach(i => { i.style.visibility = 'hidden'; });
+      check.style.visibility = 'visible';
+      settingsMenu.style.display = 'none';
+    });
+    return item;
+  };
+
+  languages.forEach(l => settingsMenu.appendChild(makeLangItem(l)));
+
+  // Append settings menu to mainDiv to align to its right edge
+  mainDiv.appendChild(settingsMenu);
+
+  const positionSettingsMenu = () => {
+    const mainRect = mainDiv.getBoundingClientRect();
+    const btnRect = settingsBtn.getBoundingClientRect();
+    settingsMenu.style.left = 'auto';
+    settingsMenu.style.right = '0px';
+    const spaceBelow = mainRect.bottom - btnRect.bottom;
+    const spaceAbove = btnRect.top - mainRect.top;
+    if (spaceBelow < 240 && spaceAbove > spaceBelow) {
+      settingsMenu.style.top = 'auto';
+      settingsMenu.style.bottom = `${mainRect.bottom - btnRect.top + 6}px`;
+    } else {
+      settingsMenu.style.bottom = 'auto';
+      settingsMenu.style.top = `${btnRect.bottom - mainRect.top + 4}px`;
+    }
+  };
+
+  // Restore previously selected language
+  const savedLang = localStorage.getItem('preferredLanguage');
+  if (savedLang) {
+    const idx = languages.findIndex(l => l.code === savedLang);
+    if (idx >= 0) {
+      const chosen = settingsMenu.querySelectorAll('.material-icons')[idx];
+      if (chosen) chosen.style.visibility = 'visible';
+    }
+  }
+
+  settingsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    positionSettingsMenu();
+    settingsMenu.style.display = settingsMenu.style.display === 'flex' ? 'none' : 'flex';
   });
-  settingsMenu.appendChild(langSelect);
-  settingsWrapper.appendChild(settingsMenu);
 
-  settingsBtn.addEventListener("click", () => {
-    settingsMenu.style.display = settingsMenu.style.display === "flex" ? "none" : "flex";
+  document.addEventListener('click', (e) => {
+    if (!settingsWrapper.contains(e.target) && !settingsMenu.contains(e.target)) {
+      settingsMenu.style.display = 'none';
+    }
   });
 
 
@@ -403,31 +673,98 @@ setTimeout(() => {
   profileBtn.style.cssText = "margin-left:8px; width:30px; height:30px; border-radius:50%; cursor:pointer;";
   profileWrapper.appendChild(profileBtn);
 
-  const profileMenu = document.createElement("div");
+  // Profile dropdown styled like other menus, aligned to right edge of mainDiv
+  const profileMenu = document.createElement('div');
   profileMenu.style.cssText = `
-    position:absolute; top:36px; right:0; background:#fff; color:#000; border-radius:6px; padding:8px; display:none; z-index:9999;
+    position: absolute;
+    top: 34px;
+    right: 0;
+    background: #1f1f1f;
+    color: #e5e7eb;
+    border-radius: 12px;
+    padding: 8px;
+    display: none;
+    flex-direction: column;
+    min-width: 200px;
+    max-height: 300px;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    border: 1px solid #2f2f2f;
   `;
-  ["My Plans", "Support", "Logout"].forEach((label) => {
-    const opt = document.createElement("div");
-    opt.innerText = label;
-    opt.style.cssText = "padding:6px; cursor:pointer;";
-    opt.addEventListener("click", () => {
-      alert(`${label} clicked — implement action.`);
-      profileMenu.style.display = "none";
-    });
-    profileMenu.appendChild(opt);
-  });
-  profileWrapper.appendChild(profileMenu);
 
-  profileBtn.addEventListener("click", () => {
-    profileMenu.style.display = profileMenu.style.display === "flex" ? "none" : "flex";
+  const createProfileItem = (label, { isLink = false, href = '#' } = {}, onClick) => {
+    const item = document.createElement(isLink ? 'a' : 'div');
+    item.style.cssText = `display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; cursor:pointer; text-decoration:none; color:#e5e7eb;`;
+    item.textContent = label;
+    if (isLink) {
+      item.href = href;
+      item.target = '_blank';
+      item.rel = 'noopener noreferrer';
+    }
+    item.addEventListener('mouseenter', () => { item.style.background = '#2a2a2a'; });
+    item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
+    if (onClick) item.addEventListener('click', onClick);
+    return item;
+  };
+
+  const menuTitle = document.createElement('div');
+  menuTitle.textContent = 'ACCOUNT';
+  menuTitle.style.cssText = 'font-size:12px; letter-spacing:1px; color:#9ca3af; padding:8px 12px; margin:4px 0;';
+  profileMenu.appendChild(menuTitle);
+
+  profileMenu.appendChild(createProfileItem('My plans', { isLink: true, href: 'https://example.com/plans' }));
+  profileMenu.appendChild(createProfileItem('Contact us', { isLink: true, href: 'https://example.com/support' }));
+  profileMenu.appendChild(createProfileItem('Log out', {}, () => {
+    // Placeholder logout action; replace with real auth logout if available
+    try {
+      // e.g., chrome.storage.clear or token removal can go here
+      alert('Logged out.');
+    } catch (e) {
+      console.error('Logout failed', e);
+    }
+    profileMenu.style.display = 'none';
+  }));
+
+  // Append to mainDiv so it aligns to its right edge and flips if needed
+  mainDiv.appendChild(profileMenu);
+
+  const positionProfileMenu = () => {
+    const mainRect = mainDiv.getBoundingClientRect();
+    const btnRect = profileBtn.getBoundingClientRect();
+    profileMenu.style.left = 'auto';
+    profileMenu.style.right = '0px';
+    const spaceBelow = mainRect.bottom - btnRect.bottom;
+    const spaceAbove = btnRect.top - mainRect.top;
+    if (spaceBelow < 240 && spaceAbove > spaceBelow) {
+      profileMenu.style.top = 'auto';
+      profileMenu.style.bottom = `${mainRect.bottom - btnRect.top + 6}px`;
+    } else {
+      profileMenu.style.bottom = 'auto';
+      profileMenu.style.top = `${btnRect.bottom - mainRect.top + 4}px`;
+    }
+  };
+
+  profileBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    positionProfileMenu();
+    profileMenu.style.display = profileMenu.style.display === 'flex' ? 'none' : 'flex';
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!profileWrapper.contains(e.target) && !profileMenu.contains(e.target)) {
+      profileMenu.style.display = 'none';
+    }
   });
 
   // ---------------- Ask input area (kept from your version) ----------------
   const inputWrapper = document.createElement("div");
   inputWrapper.style.display = "flex";
-  inputWrapper.style.marginTop = "14px";
+  inputWrapper.style.marginTop = "auto"; // push to bottom
   inputWrapper.style.gap = "8px";
+  inputWrapper.style.position = "sticky";
+  inputWrapper.style.bottom = "0";
+  inputWrapper.style.background = "#1d1d1d";
+  inputWrapper.style.paddingTop = "12px";
   mainDiv.appendChild(inputWrapper);
 
   const input = document.createElement("input");
@@ -478,6 +815,25 @@ setTimeout(() => {
     }
   };
 
+  // Smart tooltip flipping: decide top/bottom based on viewport space
+  const attachSmartTooltip = (el) => {
+    if (!el || !el.getAttribute('data-tooltip')) return;
+    const setPosition = () => {
+      el.removeAttribute('data-tooltip-pos');
+      const rect = el.getBoundingClientRect();
+      const tooltipHeight = 36; // approx box height
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      if (spaceBelow < tooltipHeight && spaceAbove > spaceBelow) {
+        el.setAttribute('data-tooltip-pos', 'top');
+      }
+    };
+    el.addEventListener('mouseenter', setPosition);
+    el.addEventListener('focus', setPosition, true);
+    window.addEventListener('resize', setPosition);
+    window.addEventListener('scroll', setPosition, true);
+  };
+
   // Add hover effects to action buttons
   const addActionButtonHoverEffects = (button) => {
     button.addEventListener('mouseenter', () => {
@@ -499,6 +855,7 @@ setTimeout(() => {
   [copyBtn, downloadBtn, settingsBtn].forEach(button => {
     styleIcons(button);
     addActionButtonHoverEffects(button);
+    attachSmartTooltip(button);
   });
 
   // end of setTimeout
